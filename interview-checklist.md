@@ -37,9 +37,13 @@ For each question, write two or three sentences in your own words, with one real
 
 1. Module 1: the main.py serves the chatui and the handler.py handles requests and errors and the gemini_client.py isolates the Gemini call and LangSmith @traceable logging verified by 6 unit tests in test_module1.py.
 2.
+module 2 : the handbook was split into 12 rules and search for the top 5 matching before gemini answers and then found rules id checks the reply and keeps only rule ids that coame from search results so a made up rule like in 099 is never shown it cited fin 001 with a score of 0.71 in the meal limit test
 3.
 4. Module 1: call_gemini in gemini_client.py retries up to 3 times with exponential backoff (1s, then 2s) then raises gemini API error, which handler.py turns into a friendly apology.
 5. Module 1: Only the user's message_text and system_instruction go to Gemini; api keys stay in env and are never pushed.
 6.
+module 2 the handbook search uses embeddings and cosine similarity in chromadb to find the top 5 closest rules by meaning the found rule id also uses a python set of the rule ids from the search results.
 7. Module 1: call_gemini() times the full call and reads exact token counts from response for langsmith.
+module 2 searching the handbook and answering my meal limit question used 800 total tokens and took 3.95 seconds.
 8. Module 1: The server UI handler.py and test_module1.py were given, and the implementation of  call_gemini() in gemini_client.py using the G.U.I.D.E. workflow was done. passing all 6 unit tests.
+module 2 build_index.py, handbook_search.py, and tests in test_module2.py were given with three empty functions, and i implemented split_into_rules, search, and found_rule_ids using the guide workflow. all 6 unit tests and all 8 checks in check.py passed.
