@@ -38,8 +38,8 @@ For each question, write two or three sentences in your own words, with one real
 1.
 2.
 3.
-4.
+4. In `gemini_client.py`, `call_gemini()` wraps the Gemini call with `tenacity` retries (`stop_after_attempt(3)`, `wait_exponential(multiplier=1, min=1, max=4)`), so it tries up to 3 times with a growing wait (1s, then 2s). After 3 failures it raises `GeminiAPIError`, which `handler.py` turns into a friendly reply instead of an error page.
 5.
 6.
-7.
+7. `call_gemini()` in `gemini_client.py` times the full call (including retries) and reads the exact token counts from `response.usage_metadata` rather than estimating them, while `@traceable` logs the cost to LangSmith. On my `ask.py` run ("What is FinnacleDesk?"), one answer used 85 total tokens (44 input, 41 output) and took 0.83 seconds.
 8.
