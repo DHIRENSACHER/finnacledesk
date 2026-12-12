@@ -1,14 +1,9 @@
-# G.U.I.D.E. State
+# Guide State - Module 2
 
-**Module:** Module 1 — Fill `call_gemini()`
-**Current stage:** Finish (Deploy)
-**Stages done:** Start
+**Current stage:** Finish  
+**Completed stages:** Start, Requirements, Execution Plan, Code Generation Plan, Code and Test Run  
 
-## Stages
+## Module: RAG over the handbook (Module 2)
 
-- [x] Start
-- [x] Requirements
-- [x] Execution plan
-- [x] Code generation plan
-- [x] Code and test run
-- [x] Finish
+The student is working through Module 2: implementing retrieval-augmented generation over the company finance handbook. The desk will search the handbook for the closest rules to the question, give them to Gemini, and show only the rules that were actually found as sources.
+

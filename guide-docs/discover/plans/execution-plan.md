@@ -1,34 +1,66 @@
-# Execution Plan — Module 1
+# Execution Plan - Module 2
 
-## Files that change
+## Files to Change
 
-| File | What changes |
-|---|---|
-| `gemini_client.py` | Body of `call_gemini()` only. Everything above the function stays exactly as given. |
+### 1. `build_index.py` - Add split_into_rules()
+**What:** Implement the `split_into_rules(text)` function that parses cleaned handbook markdown into a list of rule dictionaries.
 
-## Files that do NOT change
+**Why:** The given code downloads and cleans the handbook, but needs this function to extract the 12 individual rules before embedding them.
 
-`handler.py`, `main.py`, `ask.py`, `check.py`, `ui/`, `tests/test_module1.py`,
-`tests/conftest.py`, `pyproject.toml`, `.env`, `.gitignore`.
+**Changes:**
+- Use `RULE_ID_PATTERN.finditer()` to find all rule headings with their positions
+- Extract text between each heading and the next (or end of file)
+- Build a dict for each rule with `rule_id`, `title`, `text` (stripped), and `full_content` in the format `"{rule_id} {title}\n\n{text}"`
+- Return the list in handbook order
 
-## Work, in order
+### 2. `handbook_search.py` - Add search()
+**What:** Implement the `search(question)` function that returns the TOP_K closest handbook passages to a question.
 
-1. Write the body of `call_gemini()`:
-   - Start a timer.
-   - Define an inner function that makes one Gemini call and returns the response.
-   - Wrap that inner function with tenacity's `@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=4))` so it retries on any exception.
-   - If all three attempts fail, tenacity raises its own error; catch it and re-raise as `GeminiAPIError`.
-   - On success, read `response.text` (default `""`) and the three token counts from `response.usage_metadata`.
-   - Stop the timer and return the dict.
+**Why:** This is the core RAG retrieval step that finds relevant rules before giving them to Gemini.
 
-2. Run `uv run pytest tests/test_module1.py` and confirm all 6 non-live tests pass.
+**Changes:**
+- Call `embed_question(question)` to get the question vector
+- Call `open_collection()` to get the ChromaDB collection (let any FileNotFoundError propagate)
+- Query the collection with `collection.query(query_embeddings=[embedding], n_results=TOP_K)`
+- Extract parallel lists from the result: `ids`, `distances`, `metadatas`
+- Build a list of passage dicts, each with metadata fields plus `score = max(0, min(1, 1 - distance))`
+- Return the list (already in best-first order from ChromaDB)
 
-3. Run `uv run ask.py "What is FinnacleDesk?" --as E012` and confirm the reply and non-zero token counts print.
+### 3. `handbook_search.py` - Add found_rule_ids()
+**What:** Implement the `found_rule_ids(reply, passages)` function that filters rule IDs from the reply to only those the search found.
 
-4. Run `uv run check.py` and confirm every line is PASS.
+**Why:** Prevents hallucinated rule IDs (like FIN-099) from appearing as sources in the UI.
 
-## What this plan does NOT do
+**Changes:**
+- Use `RULE_ID.findall(reply)` to extract all rule IDs mentioned in the reply text
+- Deduplicate while preserving order (use a dict or seen set with a list)
+- Build a set of valid IDs from `passages` (each passage's `rule_id` field)
+- Filter the reply's IDs to keep only those in the valid set
+- Return the filtered list in order of first mention
 
-- No changes to retry logic for specific HTTP status codes (out of scope; Q1 answer was "any exception").
-- No conversation history (Module 3).
-- No image support (out of scope for Module 1).
+## Tests to Write
+
+No new tests needed - the locked `tests/test_module2.py` covers all three functions:
+- `test_the_handbook_splits_into_its_12_rules` - tests split_into_rules() returns 12 rules
+- `test_each_rule_has_its_id_title_and_text` - tests FIN-001 has correct structure
+- `test_the_closest_rule_comes_first` - tests search() with fake index
+- `test_passages_are_best_first_with_all_their_fields` - tests search() result format
+- `test_only_rule_ids_the_search_found_are_kept` - tests found_rule_ids() logic
+- `test_a_made_up_rule_is_never_shown_as_a_source` - tests end-to-end with handler
+- `test_live_the_meal_question_finds_fin_001` - manual check with real index
+
+## What We Will Not Do
+
+- **Not changing:** Given helpers (`open_collection()`, `embed_question()`, `clean_markdown()`), the download logic, embedding logic, ChromaDB setup in `build_index.py`, `handler.py`, `main.py`, UI files, or the locked test file
+- **Not adding:** Score threshold filtering, passage re-ranking, multi-turn context handling, or automatic index updates
+- **Not creating:** New test files (the locked tests are sufficient)
+
+## Verification Steps
+
+After implementing the three functions:
+1. Run `uv run pytest tests/test_module2.py` - all tests pass (live test skipped)
+2. Run `uv run build_index.py` - ends with "Rules indexed: 12"
+3. Run `uv run ask.py "What is my meal limit?" --as E012` - cites FIN-001
+4. Run `uv run ask.py "What does rule FIN-099 say?" --as E012` - no citation for FIN-099
+5. Run `uv run check.py` - all checks pass
+

@@ -1,54 +1,54 @@
-# Code Generation Plan — Module 1
+# Code Generation Plan - Module 2
 
-## Steps
+## Implementation Steps
 
-- [ ] **Step 1 — Write the body of `call_gemini()`** in `gemini_client.py`.
+### Step 1: Implement split_into_rules() in build_index.py
+- [x] Read the existing build_index.py to understand the context and location
+- [x] Use `RULE_ID_PATTERN.finditer(text)` to find all matches with their span positions
+- [x] Loop through matches, extracting each match's groups: group(1) = rule_id, group(2) = title
+- [x] For each rule, calculate text boundaries: start = match.end(), end = next match.start() or len(text)
+- [x] Extract and strip the text: `text[start:end].strip()`
+- [x] Build the full_content string: `f"{rule_id} {title}\n\n{text}"`
+- [x] Create dict with keys: rule_id, title, text, full_content
+- [x] Return list of all rule dicts in handbook order
 
-  The structure in plain words:
+### Step 2: Implement search() in handbook_search.py
+- [x] Read the existing handbook_search.py to understand the context and location
+- [x] Call `embed_question(question)` to get the embedding vector (list of floats)
+- [x] Call `open_collection()` to get the ChromaDB collection (let any error propagate)
+- [x] Query ChromaDB: `collection.query(query_embeddings=[embedding], n_results=TOP_K)`
+- [x] Extract from result dict: `ids[0]`, `distances[0]`, `metadatas[0]` (each is a list)
+- [x] Loop through parallel lists with zip() to build passage dicts
+- [x] For each passage, compute score: `max(0.0, min(1.0, 1.0 - distance))`
+- [x] Build dict with metadata fields (rule_id, title, text, source) plus score
+- [x] Return list of passage dicts (already in best-first order from ChromaDB)
 
-  ```
-  record start time
+### Step 3: Implement found_rule_ids() in handbook_search.py
+- [x] Use `RULE_ID.findall(reply)` to extract all rule IDs from the reply text
+- [x] Deduplicate while preserving order: use dict.fromkeys() or manual loop with seen set
+- [x] Build a set of valid rule IDs from passages: `{p["rule_id"] for p in passages}`
+- [x] Filter the deduplicated reply IDs to keep only those in the valid set
+- [x] Return the filtered list
 
-  define _call() — one Gemini attempt:
-      build client with genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-      call client.models.generate_content(
-          model=MODEL_NAME,
-          contents=message_text,
-          config=types.GenerateContentConfig(system_instruction=system_instruction)
-      )
-      return the response
+### Step 4: Run tests
+- [x] Run `uv run pytest tests/test_module2.py` and verify all tests pass (except live test skipped)
+- [x] Check the pytest summary line shows all passed
 
-  wrap _call with tenacity retry:
-      stop after 3 attempts in total
-      wait: exponential, multiplier=1, min=1, max=4  (gives ~1 s then ~2 s)
-      retry on: any exception
+### Step 5: Build the index
+- [x] Run `uv run build_index.py` to build the real index with all 12 rules
+- [x] Verify the output ends with "Rules indexed: 12"
 
-  try:
-      response = _call_with_retry()
-  except Exception:
-      # tenacity raises RetryError (a subclass of Exception) after all attempts fail;
-      # any other unexpected exception is also caught here.
-      raise GeminiAPIError("Gemini did not respond after 3 attempts.")
+### Step 6: Test with ask.py
+- [x] Run `uv run ask.py "What is my meal limit?" --as E012`
+- [x] Verify the response cites FIN-001 in the citations list
+- [x] Run `uv run ask.py "What does rule FIN-099 say?" --as E012`
+- [x] Verify no citation appears for FIN-099 (made-up rule)
 
-  read reply   = response.text or ""
-  read tokens  = response.usage_metadata  →  prompt_token_count,
-                                              candidates_token_count,
-                                              total_token_count
-  record end time → duration = end - start
+### Step 7: Run check.py
+- [x] Run `uv run check.py` to verify code style and linting
+- [x] Verify all checks pass (every line shows PASS)
 
-  return {
-      "reply": reply,
-      "usage_metadata": {
-          "input_tokens":  prompt_token_count,
-          "output_tokens": candidates_token_count,
-          "total_tokens":  total_token_count,
-      },
-      "duration": duration,
-  }
-  ```
+### Step 8: Write test report
+- [x] Document all test results with actual quoted output
+- [x] Confirm all success criteria are met
 
-- [ ] **Step 2 — Run tests** (`uv run pytest tests/test_module1.py`) and quote the summary line.
-
-- [ ] **Step 3 — Run `ask.py`** (`uv run ask.py "What is FinnacleDesk?" --as E012`) and quote the output.
-
-- [ ] **Step 4 — Run `check.py`** (`uv run check.py`) and quote the output.

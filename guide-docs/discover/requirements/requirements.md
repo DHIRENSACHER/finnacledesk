@@ -1,54 +1,57 @@
-# Requirements — Module 1: Fill `call_gemini()`
+# Requirements - Module 2: RAG over the handbook
 
 ## Goal
+FinnacleDesk answers Finance questions using the company handbook instead of Gemini's general knowledge. The desk searches the handbook for relevant rules, gives them to Gemini as context, and shows only rules that were actually found as sources. This lets the Finance team verify every answer against the handbook.
 
-Add the body of `call_gemini(message_text, system_instruction)` in `gemini_client.py` so that
-FinnacleDesk can ask Gemini a question and get back a reply with accurate token counts.
+## Functional Requirements
 
----
+### FR1: Parse handbook into searchable rules
+**What:** `split_into_rules()` in `build_index.py` splits the cleaned handbook markdown into 12 individual rules, each with its rule ID, title, text, and full content for embedding.
 
-## Functional requirements
+**How:** Use the given `RULE_ID_PATTERN` regex to find headings like `### **FIN-001 Meals**`. Each rule's text runs from the end of its heading to the start of the next rule heading (or end of handbook), including all paragraphs, bullets, and block quotes. The `full_content` field combines them as `"{rule_id} {title}\n\n{text}"` for embedding.
 
-### FR-1 — Ask Gemini and return the reply
+**Test:** `uv run pytest tests/test_module2.py::test_the_handbook_splits_into_its_12_rules` and `test_each_rule_has_its_id_title_and_text` pass. FIN-001's text contains "2,500" (from its bullet list) and does not contain "FIN-003" (the next rule).
 
-`call_gemini` must call Gemini using `genai.Client(api_key=os.getenv("GEMINI_API_KEY"))` and
-`client.models.generate_content(model=MODEL_NAME, contents=message_text,
-config=types.GenerateContentConfig(system_instruction=system_instruction))`.
+### FR2: Search by semantic similarity
+**What:** `search()` in `handbook_search.py` finds the TOP_K (5) handbook rules closest in meaning to the question, ranked best first, each with a similarity score from 0 to 1.
 
-It must return a dict with:
-- `reply`: the answer text (`""` if the response carries no text).
-- `usage_metadata`: `{"input_tokens": ..., "output_tokens": ..., "total_tokens": ...}` — read
-  from `response.usage_metadata.prompt_token_count`, `candidates_token_count`, `total_token_count`.
-  These numbers must never be estimated or hard-coded.
-- `duration`: the total seconds the call took (a float ≥ 0), including any retries.
+**How:** Turn the question into a vector using the given `embed_question()`, query the ChromaDB collection with the given `open_collection()`, and compute each passage's score as `max(0, min(1, 1 - distance))` where distance is the cosine distance ChromaDB returns. Return passages in ChromaDB's order (best first), each as a dict with `rule_id`, `title`, `text`, `source`, and `score`. If the index hasn't been built, `open_collection()` raises a clear FileNotFoundError asking to run `build_index.py` - `search()` must not catch this error, letting it propagate so the user sees the actionable message.
 
-**Tested by:** `test_it_returns_the_answer`, `test_it_returns_the_real_token_counts`,
-`test_it_sends_the_question_and_the_instruction`, `test_it_reports_how_long_the_call_took`.
+**Test:** `uv run pytest tests/test_module2.py::test_the_closest_rule_comes_first` and `test_passages_are_best_first_with_all_their_fields` pass. With the fake embedder, FIN-003 comes first with score > 0.99, and all scores are between 0 and 1, sorted descending.
 
-### FR-2 — Retry on failure, give up after three attempts
+### FR3: Filter out hallucinated rule IDs
+**What:** `found_rule_ids()` in `handbook_search.py` returns only the rule IDs that (1) the reply mentions AND (2) the search actually found, in the order the reply first names them. A rule ID Gemini invents (like FIN-099) never becomes a source.
 
-If the API call raises any exception, retry. At most 3 attempts in total, waiting 1 second before
-the second attempt and 2 seconds before the third. After 3 failures, raise `GeminiAPIError` with
-a short message so `handler.py` can return a friendly reply to the employee.
+**How:** Plain Python with no AI call. Use the module-level `RULE_ID` regex (`r"\b[A-Z]+-\d{3}\b"`) to find all rule IDs in the reply text, deduplicate while preserving order of first mention, then filter to keep only IDs that appear in the passages list (by checking each passage's `rule_id` field).
 
-**Tested by:** `test_a_failure_is_retried`, `test_it_gives_up_after_three_attempts`.
+**Test:** `uv run pytest tests/test_module2.py::test_only_rule_ids_the_search_found_are_kept` and `test_a_made_up_rule_is_never_shown_as_a_source` pass. When the reply mentions "FIN-099 and FIN-001" but the search found only FIN-001 and FIN-003, the result is `["FIN-001"]`.
 
----
+## Guardrails
 
-## Guardrails (what must never happen)
+### GR1: No invented sources
+**Risk:** Gemini might cite a rule ID that doesn't exist (like FIN-099) or that wasn't in the search results. If shown as a source, the Finance team can't verify it.
 
-| Rule | How the code enforces it |
-|---|---|
-| The API key must stay in `.env`, loaded via `load_dotenv()`, and must never be printed, logged, written to any file, or committed to version control. | The key is read with `os.getenv("GEMINI_API_KEY")` only inside the client constructor; it is never stored in a variable that gets logged; `.env` is listed in `.gitignore`. |
-| Token counts must never be invented. | They are always read from `response.usage_metadata`; there is no fallback number. |
-| The `@traceable` decorator must stay in place. | The decorator is in the given file and is not touched. |
-| No other given file is changed. | Only `gemini_client.py` body is written. |
+**Mitigation:** `found_rule_ids()` uses plain Python (no AI) to filter the reply's rule IDs against the search results. Only IDs that appear in both lists are returned. Handler.py uses this filtered list to build the citations, so a hallucinated ID never reaches the UI.
 
----
+**Verification:** Test `test_a_made_up_rule_is_never_shown_as_a_source` mocks the full flow: reply mentions FIN-099, but only FIN-001 appears in the search results, so only FIN-001 is a citation.
 
-## How each requirement is tested
+### GR2: Scores always in valid range
+**Risk:** If ChromaDB returns an unexpected distance value (negative, or > 2 for cosine), the score could be outside [0, 1], breaking UI assumptions or sorting.
 
-- FR-1 is covered by four unit tests in `tests/test_module1.py` using a fake Gemini client (no key needed).
-- FR-2 is covered by two unit tests in the same file.
-- The full end-to-end check runs with `uv run ask.py "What is FinnacleDesk?" --as E012` and
-  `uv run check.py`.
+**Mitigation:** `search()` clamps the score using `max(0, min(1, 1 - distance))` after computing it from ChromaDB's distance. This guarantees every score is between 0 and 1.
+
+**Verification:** Test `test_passages_are_best_first_with_all_their_fields` asserts `all(0.0 <= s <= 1.0 for s in scores)`.
+
+### GR3: Rule boundaries are precise
+**Risk:** If a rule's text includes the next rule's heading or content, embeddings become inaccurate and searches return wrong rules.
+
+**Mitigation:** `split_into_rules()` uses regex matching and position tracking to slice text exactly from one heading to the next, excluding the next heading itself. Each rule's text is `text[end_of_heading:start_of_next_heading].strip()`.
+
+**Verification:** Test `test_each_rule_has_its_id_title_and_text` checks that FIN-001's text does not contain "FIN-003".
+
+## Out of Scope
+- Multi-turn conversation (history is passed but unused)
+- Re-ranking or filtering passages by score threshold
+- Highlighting which part of a rule answers the question
+- Updating the index when the handbook changes (manual rebuild required)
+
