@@ -35,11 +35,11 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1. Module 1: `main.py` serves the chat UI, `handler.py` handles requests and friendly errors, and `gemini_client.py` (`call_gemini()`) isolates the Gemini call + LangSmith `@traceable` logging, verified by 6 unit tests in `tests/test_module1.py`.
+1. Module 1: the main.py serves the chatui and the handler.py handles requests and errors and the gemini_client.py isolates the Gemini call and LangSmith @traceable logging verified by 6 unit tests in test_module1.py.
 2.
 3.
-4. Module 1: `call_gemini()` in `gemini_client.py` retries up to 3 times with exponential backoff (1s, then 2s) via `tenacity`, then raises `GeminiAPIError`, which `handler.py` turns into a friendly apology.
-5. Module 1: Only the user's `message_text` and `system_instruction` go to Gemini; `GEMINI_API_KEY` and `LANGSMITH_API_KEY` stay in `.env` (gitignored) and are never logged or printed.
+4. Module 1: call_gemini in gemini_client.py retries up to 3 times with exponential backoff (1s, then 2s) then raises gemini API error, which handler.py turns into a friendly apology.
+5. Module 1: Only the user's message_text and system_instruction go to Gemini; api keys stay in env and are never pushed.
 6.
-7. Module 1: `call_gemini()` times the full call (including retries) and reads exact token counts from `response.usage_metadata` for LangSmith; one `ask.py` call ("What is FinnacleDesk?") used 85 tokens (44 in, 41 out) in 0.83s.
-8. Module 1: The server, UI, `handler.py`, and `tests/test_module1.py` were given, and I implemented `call_gemini()` in `gemini_client.py` using the G.U.I.D.E. workflow, passing all 6 unit tests and all 7 `check.py` checks (`module-1` tag).
+7. Module 1: call_gemini() times the full call and reads exact token counts from response for langsmith.
+8. Module 1: The server UI handler.py and test_module1.py were given, and the implementation of  call_gemini() in gemini_client.py using the G.U.I.D.E. workflow was done. passing all 6 unit tests.
