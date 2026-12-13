@@ -114,3 +114,8 @@ Follow the classroom G.U.I.D.E. workflow in `.kiro/steering/`. Before you write 
 **Student said:** "Please make sure guide-docs/guide-state.md and audit.md are up to date. Then run git add -A and check the staged files for keys with this one command, which prints file names only: git grep --cached -lE "AIza[0-9A-Za-z_-]{30}|lsv2_[a-z]{2}_". Never open or search .env. If the command lists no files, show me the staged files, then commit with the message "Module 3b: the guard and the agent"."
 **Done:** Implemented guard.py and agent.py; all 12 pytest tests passed; manual guard test passed; API quota exhausted for live tests
 **Decision:** Moving to Finish stage
+
+## Finish, 2026-12-13T07:26:11Z
+**Student said:** (continuing from previous message)
+**Done:** Updated guide-state.md and audit.md; staged all files; key check found no keys; committed with message "Module 3b: the guard and the agent"
+**Decision:** Module 3b complete
