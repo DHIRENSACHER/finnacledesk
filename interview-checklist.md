@@ -39,6 +39,7 @@ For each question, write two or three sentences in your own words, with one real
 2.
 module 2 : the handbook was split into 12 rules and search for the top 5 matching before gemini answers and then found rules id checks the reply and keeps only rule ids that coame from search results so a made up rule like in 099 is never shown it cited fin 001 with a score of 0.71 in the meal limit test
 3.
+module 3a: only the authenticated employees own claims are returned and the model never gets to see or ask for anyone elses data because the asker id comes from system metadata not the user message
 4. Module 1: call_gemini in gemini_client.py retries up to 3 times with exponential backoff (1s, then 2s) then raises gemini API error, which handler.py turns into a friendly apology.
 5. Module 1: Only the user's message_text and system_instruction go to Gemini; api keys stay in env and are never pushed.
 6.
