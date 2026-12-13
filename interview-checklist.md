@@ -42,10 +42,12 @@ module 2 : the handbook was split into 12 rules and search for the top 5 matchin
 3.
 module 3a: only the authenticated employees own claims are returned and the model never gets to see or ask for anyone elses data because the asker id comes from system metadata not the user message
 module 3b: the agent is also blocked from even running if the user message mentions another staff id like e012 because a guard checks the message before any ai call and refuses it and the agent is capped at 4 ai calls so it cannot loop forever and ever and ever and ever 
+module 4: the agent is not allowed to decide claims itself because decide_claim in claim_rules.py runs in pure python with no ai no files no database and no clock anything unclear like an unknown grade or an amount over the meal limit goes to manager_review instead of approval and duplicates fin 008 or expired dates fin 003 are refused in order
 4. Module 1: call_gemini in gemini_client.py retries up to 3 times with exponential backoff (1s, then 2s) then raises gemini API error, which handler.py turns into a friendly apology.
 5. Module 1: Only the user's message_text and system_instruction go to Gemini; api keys stay in env and are never pushed.
 6.
 module 2 the handbook search uses embeddings and cosine similarity in chromadb to find the top 5 closest rules by meaning the found rule id also uses a python set of the rule ids from the search results.
+module 4: decide_claim in claim_rules.py builds a python set of vendor and date pairs from earlier_claims so each duplicate check fin 008 is one lookup however many claims there are and uses a rule card dict for grade meal limits 1500 2000 2500 and the 30 day deadline verified by 11 unit tests in test_module4.py
 7. Module 1: call_gemini() times the full call and reads exact token counts from response for langsmith.
 module 2 searching the handbook and answering my meal limit question used 800 total tokens and took 3.95 seconds.
 8. Module 1: The server UI handler.py and test_module1.py were given, and the implementation of  call_gemini() in gemini_client.py using the G.U.I.D.E. workflow was done. passing all 6 unit tests.
