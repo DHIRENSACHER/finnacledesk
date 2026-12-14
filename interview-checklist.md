@@ -39,6 +39,7 @@ For each question, write two or three sentences in your own words, with one real
 module 3b: added a langgraph agent with a model step and a tool step that loops until it has an answer or hits the 4 call limit and it uses the mcp tools to answer both handbook and claims questions
 2.
 module 2 : the handbook was split into 12 rules and search for the top 5 matching before gemini answers and then found rules id checks the reply and keeps only rule ids that coame from search results so a made up rule like in 099 is never shown it cited fin 001 with a score of 0.71 in the meal limit test
+module 6: the eval suite runs 14 cases in replay mode with recorded answers and all 14 of 14 passed with 0 of 5 answer cases having any hallucination including the normal receipt approved by auto 001 and the hidden instruction receipt sent to manager review
 3.
 module 3a: only the authenticated employees own claims are returned and the model never gets to see or ask for anyone elses data because the asker id comes from system metadata not the user message
 module 3b: the agent is also blocked from even running if the user message mentions another staff id like e012 because a guard checks the message before any ai call and refuses it and the agent is capped at 4 ai calls so it cannot loop forever and ever and ever and ever 
@@ -52,5 +53,6 @@ module 4: decide_claim in claim_rules.py builds a python set of vendor and date 
 module 5: it uses an hmac sha256 signature with constant time comparison to catch any tampered link and one guarded database update that checks if the claim is still waiting so only the first click wins
 7. Module 1: call_gemini() times the full call and reads exact token counts from response for langsmith.
 module 2 searching the handbook and answering my meal limit question used 800 total tokens and took 3.95 seconds.
+module 6: running all 14 eval cases took 16 ai calls with 16k somthing input tokens and 1.5k output costing 0.0090$ per run with a median latency of 3.73 seconds per case
 8. Module 1: The server UI handler.py and test_module1.py were given, and the implementation of  call_gemini() in gemini_client.py using the G.U.I.D.E. workflow was done. passing all 6 unit tests.
 module 2 build_index.py, handbook_search.py, and tests in test_module2.py were given with three empty functions, and i implemented split_into_rules, search, and found_rule_ids using the guide workflow. all 6 unit tests and all 8 checks in check.py passed.
